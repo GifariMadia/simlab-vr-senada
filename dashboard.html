@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title data-i18n="dashboard_title">Dashboard Admin Antrian VR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Fredoka+One&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="css/style.css">
+
+  <script src="js/config.js"></script>
+  <script src="js/translations.js"></script>
+  <script src="js/app.js"></script>
+</head>
+<body>
+  <header>
+    <h1 data-i18n="dashboard_admin">Dashboard Admin</h1>
+    <div class="topbar">
+      <a class="backlink" href="index.html"><span data-i18n="menu_utama_back">&larr; Menu Utama</span></a>
+      <div class="clock-badge" id="clock">--:--:--</div>
+      <button class="refresh-btn" onclick="loadData()"><span data-i18n="refresh_btn">⟳ Refresh</span></button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div id="nowPlayingBox"></div>
+
+    <p class="section-title"><span data-i18n="semua_antrian">Semua Antrian (drag untuk urutkan)</span></p>
+    <div id="queueList" class="queue-list">
+      <div class="loading"><div class="spinner"></div><span data-i18n="loading_data">Memuat data...</span></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="editModal">
+    <div class="modal">
+      <h3 data-i18n="edit_participant">Edit Data Peserta</h3>
+      <div id="editFields"></div>
+      <div class="modal-actions">
+        <button class="btn btn-edit" onclick="closeModal()"> <span data-i18n="btn_cancel">Batal</span> </button>
+        <button class="btn btn-start" onclick="saveEdit()"><span data-i18n="save_btn">Simpan</span></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // ===== GANTI URL INI =====
+    const API_URL = ENV.APP_SCRIPT_URL;
+
+    const SESSION_MINUTES = 10;
+    const COL = {
+      GAME: "Pilih Game VR yang Ingin Dicoba",
+      MULAI_AKTUAL: "Waktu ${window.t("start_actual")}",
+      SELESAI_PREDIKTIF: "Waktu ${window.t("end_predictive")}",
+      NAMA: "Nama Lengkap",
+      EMAIL: "Email Address",
+      MULAI_PREDIKTIF: "Waktu Mulai Prediktif",
+      TIMESTAMP: "Timestamp",
+      STATUS: "Status Antrian",
+      USIA: "Rentang Usia",
+      SELESAI_AKTUAL: "Waktu Selesai Aktual"
+    };
+
+    let allData = [];
+    let currentEditRow = null;
+    let countdownInterval = null;
+    let draggedRow = null;
+
+    // ---- Helper API Request ----
+    function sendApiRequest(action, payload = {}) {
+      const bodyData = { action: action, ...payload };
+      document.getElementById('toast').textContent = window.t("processing"); 
+      document.getElementById('toast').classList.add('show');
+      
+      return fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(bodyData)
+      })
+      .then(res => res.json())
+      .then(result => {
+        if (!result.success) throw new Error(result.error || window.t("request_failed"));
+        return result.data;
+      });
+    }
+
+    function tickClock(){ document.getElementById('clock').textContent = new Date().toLocaleTimeString('id-ID'); }
+    setInterval(tickClock, 1000); tickClock();
+
+    function loadData(){
+      document.getElementById('queueList').innerHTML = '<div class="loading"><div class="spinner"></div><span data-i18n="loading_data">Memuat data...</span></div>';
+      fetch(API_URL + "?action=queue")
+        .then(res => res.json())
+        .then(result => {
+          if(result.success) onDataLoaded(result.data);
+          else onError(new Error(result.error));
+        })
+        .catch(onError);
+    }
+    function onError(err){ showToast(window.t("error_occurred") + " " + err.message); console.error(err); }
+    function onDataLoaded(data){ allData = data || []; render(); }
+
+    function fmtTime(iso){
+      if(!iso) return '-';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return '-';
+      return d.toLocaleTimeString('id-ID', {hour:'2-digit', minute:'2-digit'});
+    }
+    function statusClass(status){ return (status || 'Menunggu').replace(/\s+/g, '.'); }
+
+    function render(){
+      const bermain = allData.find(r => r[COL.STATUS] === 'Sedang Bermain');
+      const nextWaiting = allData.find(r => r[COL.STATUS] === 'Menunggu' || !r[COL.STATUS]);
+      renderNowPlaying(bermain, nextWaiting);
+      renderQueueList(allData);
+    }
+
+    function renderNowPlaying(bermain, nextWaiting){
+      const box = document.getElementById('nowPlayingBox');
+      clearInterval(countdownInterval);
+
+      if(bermain){
+        box.innerHTML = `
+          <div class="now-playing">
+            <span class="tag playing">Sedang Bermain</span>
+            <div class="np-name">${escapeHtml(bermain[COL.NAMA] || '-')}</div>
+            <div class="np-sub">${escapeHtml(bermain[COL.GAME] || '-')} · ${escapeHtml(bermain[COL.USIA] || '-')}</div>
+            <div class="np-grid">
+              <div class="np-item"><div class="lbl">${window.t("start_actual")}</div><div class="val">${fmtTime(bermain[COL.MULAI_AKTUAL])}</div></div>
+              <div class="np-item"><div class="lbl">${window.t("end_predictive")}</div><div class="val">${fmtTime(bermain[COL.SELESAI_PREDIKTIF])}</div></div>
+              <div class="np-item"><div class="lbl">${window.t("time_remaining")}</div><div class="val countdown" id="countdownVal">--:--</div></div>
+            </div>
+            <div class="actions">
+              <button class="btn btn-end" onclick="endSession(${bermain._row})">⏹ ${window.t("end_session")}</button>
+              <button class="btn btn-pending" onclick="pendingSession(${bermain._row})">⏸ Tunda</button>
+              <button class="btn btn-edit" onclick="openEdit(${bermain._row})">✎ Edit</button>
+            </div>
+          </div>`;
+        startCountdown(bermain[COL.SELESAI_PREDIKTIF]);
+      } else if(nextWaiting){
+        box.innerHTML = `
+          <div class="now-playing">
+            <span class="tag waiting">Berikutnya Mengantre</span>
+            <div class="np-name">${escapeHtml(nextWaiting[COL.NAMA] || '-')}</div>
+            <div class="np-sub">${escapeHtml(nextWaiting[COL.GAME] || '-')} · ${escapeHtml(nextWaiting[COL.USIA] || '-')}</div>
+            <div class="np-grid">
+              <div class="np-item"><div class="lbl">Mulai Prediktif</div><div class="val">${fmtTime(nextWaiting[COL.MULAI_PREDIKTIF])}</div></div>
+              <div class="np-item"><div class="lbl">${window.t("end_predictive")}</div><div class="val">${fmtTime(nextWaiting[COL.SELESAI_PREDIKTIF])}</div></div>
+              <div class="np-item"><div class="lbl">Durasi Sesi</div><div class="val">${SESSION_MINUTES} menit</div></div>
+            </div>
+            <div class="actions">
+              <button class="btn btn-start" onclick="startSession(${nextWaiting._row})">▶ Mulai Sesi</button>
+              <button class="btn btn-pending" onclick="pendingSession(${nextWaiting._row})">⏸ Tunda</button>
+              <button class="btn btn-edit" onclick="openEdit(${nextWaiting._row})">✎ Edit</button>
+            </div>
+          </div>`;
+      } else {
+        box.innerHTML = `
+          <div class="now-playing">
+            <span class="tag empty">Antrian ${window.t("status_empty_tag")}</span>
+            <div class="np-name">${window.t("no_participants")} menunggu</div>
+          </div>`;
+      }
+    }
+
+    function startCountdown(endIso){
+      const end = new Date(endIso).getTime();
+      function update(){
+        const diff = end - Date.now();
+        const el = document.getElementById('countdownVal');
+        if(!el) return;
+        if(diff <= 0){ el.textContent = "Waktu habis"; return; }
+        const m = Math.floor(diff/60000), s = Math.floor((diff%60000)/1000);
+        el.textContent = String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+      }
+      update();
+      countdownInterval = setInterval(update, 1000);
+    }
+
+    function renderQueueList(list){
+      const el = document.getElementById('queueList');
+      if(!list.length){
+        el.innerHTML = '<div class="empty-state">Belum ada data antrian.</div>';
+        return;
+      }
+      el.innerHTML = list.map((r, i) => {
+        const status = r[COL.STATUS] || 'Menunggu';
+        const isFirst = i === 0, isLast = i === list.length - 1;
+        let actionsHtml = '';
+        if(status === 'Menunggu'){
+          actionsHtml = `
+            <button class="icon-btn" title="Mulai Sesi" onclick="startSession(${r._row})">▶</button>
+            <button class="icon-btn" title="Tunda" onclick="pendingSession(${r._row})">⏸</button>
+            <button class="icon-btn" title="Batalkan" onclick="cancelSession(${r._row})">✕</button>`;
+        } else if(status === 'Sedang Bermain'){
+          actionsHtml = `
+            <button class="icon-btn" title="${window.t("end_session")}" onclick="endSession(${r._row})">⏹</button>
+            <button class="icon-btn" title="Tunda" onclick="pendingSession(${r._row})">⏸</button>`;
+        } else if(status === 'Ditunda'){
+          actionsHtml = `
+            <button class="icon-btn" title="Lanjutkan" onclick="resumeSession(${r._row})">▶</button>
+            <button class="icon-btn" title="Batalkan" onclick="cancelSession(${r._row})">✕</button>`;
+        } else if(status === 'Dibatalkan'){
+          actionsHtml = `<button class="icon-btn" title="Aktifkan Lagi" onclick="resumeSession(${r._row})">↺</button>`;
+        }
+        actionsHtml += `
+          <button class="icon-btn" title="Edit" onclick="openEdit(${r._row})">✎</button>
+          <button class="icon-btn" title="Hapus" onclick="removeRow(${r._row})">🗑</button>`;
+
+        return `
+        <div class="queue-item" draggable="true" data-row="${r._row}"
+             ondragstart="onDragStart(event, ${r._row})" ondragover="onDragOver(event)"
+             ondrop="onDrop(event, ${r._row})" ondragend="onDragEnd(event)">
+          <div class="reorder-btns">
+            <button ${isFirst ? 'disabled' : ''} onclick="moveUp(${r._row})" title="Naik">▲</button>
+            <button ${isLast ? 'disabled' : ''} onclick="moveDown(${r._row})" title="Turun">▼</button>
+          </div>
+          <div class="q-num">${i+1}</div>
+          <div class="q-info">
+            <div class="name">${escapeHtml(r[COL.NAMA] || '-')}</div>
+            <div class="meta">${escapeHtml(r[COL.GAME] || '-')} · ${escapeHtml(r[COL.USIA] || '-')}</div>
+          </div>
+          <div class="q-status ${statusClass(status)}">${status}</div>
+          <div class="q-actions">${actionsHtml}</div>
+        </div>`;
+      }).join('');
+    }
+
+    // ---- Drag & drop reorder ----
+    function onDragStart(e, row){
+      draggedRow = row;
+      e.currentTarget.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+    }
+    function onDragOver(e){
+      e.preventDefault();
+      e.currentTarget.classList.add('drag-over');
+    }
+    function onDrop(e, targetRow){
+      e.preventDefault();
+      document.querySelectorAll('.queue-item').forEach(el => el.classList.remove('drag-over'));
+      if(draggedRow && draggedRow !== targetRow){
+        reorderRows(draggedRow, targetRow);
+      }
+      draggedRow = null;
+    }
+    function onDragEnd(e){
+      document.querySelectorAll('.queue-item').forEach(el => el.classList.remove('dragging', 'drag-over'));
+    }
+
+    function reorderRows(fromRow, toRow){
+      sendApiRequest("reorderRows", { fromRow: fromRow, toRow: toRow })
+        .then(data => { allData = data; render(); showToast('Urutan diperbarui'); })
+        .catch(onError);
+    }
+    function moveUp(rowNumber){
+      sendApiRequest("moveRowUp", { row: rowNumber })
+        .then(data => { allData = data; render(); })
+        .catch(onError);
+    }
+    function moveDown(rowNumber){
+      sendApiRequest("moveRowDown", { row: rowNumber })
+        .then(data => { allData = data; render(); })
+        .catch(onError);
+    }
+
+    // ---- Aksi sesi ----
+    function startSession(rowNumber){
+      sendApiRequest("startSession", { row: rowNumber })
+        .then(data => { allData = data; render(); showToast('Sesi dimulai ✔'); })
+        .catch(onError);
+    }
+    function endSession(rowNumber){
+      sendApiRequest("endSession", { row: rowNumber })
+        .then(data => { allData = data; render(); showToast('Sesi diakhiri ✔'); })
+        .catch(onError);
+    }
+    function pendingSession(rowNumber){
+      sendApiRequest("pendingSession", { row: rowNumber })
+        .then(data => { allData = data; render(); showToast('Antrian ditunda'); })
+        .catch(onError);
+    }
+    function resumeSession(rowNumber){
+      sendApiRequest("resumeSession", { row: rowNumber })
+        .then(data => { allData = data; render(); showToast('Antrian dilanjutkan'); })
+        .catch(onError);
+    }
+    function cancelSession(rowNumber){
+      if(!confirm('Batalkan antrian peserta ini?')) return;
+      sendApiRequest("cancelSession", { row: rowNumber })
+        .then(data => { allData = data; render(); showToast('Antrian dibatalkan'); })
+        .catch(onError);
+    }
+    function removeRow(rowNumber){
+      if(!confirm('Hapus data peserta ini secara permanen?')) return;
+      sendApiRequest("deleteRow", { row: rowNumber })
+        .then(data => { allData = data; render(); showToast('Data dihapus'); })
+        .catch(onError);
+    }
+
+    // ---- Modal edit ----
+    function openEdit(rowNumber){
+      const row = allData.find(r => r._row === rowNumber);
+      if(!row) return;
+      currentEditRow = rowNumber;
+      document.getElementById('editFields').innerHTML = `
+        <div class="field"><label>Nama Lengkap</label><input id="f_nama" value="${escapeHtml(row[COL.NAMA]||'')}"></div>
+        <div class="field"><label>Email</label><input id="f_email" value="${escapeHtml(row[COL.EMAIL]||'')}"></div>
+        <div class="field"><label>Game VR</label><input id="f_game" value="${escapeHtml(row[COL.GAME]||'')}"></div>
+        <div class="field"><label>Rentang Usia</label><input id="f_usia" value="${escapeHtml(row[COL.USIA]||'')}"></div>
+        <div class="field"><label>Status Antrian</label>
+          <select id="f_status">
+            <option value="status_menunggu" ${row[COL.STATUS]==='Menunggu'?'selected':''}>Menunggu</option>
+            <option value="status_bermain" ${row[COL.STATUS]==='Sedang Bermain'?'selected':''}>Sedang Bermain</option>
+            <option value="status_ditunda" ${row[COL.STATUS]==='Ditunda'?'selected':''}>Ditunda</option>
+            <option value="status_selesai" ${row[COL.STATUS]==='Selesai'?'selected':''}>Selesai</option>
+            <option value="status_batal" ${row[COL.STATUS]==='Dibatalkan'?'selected':''}>Dibatalkan</option>
+          </select>
+        </div>`;
+      document.getElementById('editModal').classList.add('open');
+    }
+    function closeModal(){ document.getElementById('editModal').classList.remove('open'); currentEditRow = null; }
+    function saveEdit(){
+      if(!currentEditRow) return;
+      const fields = {};
+      fields[COL.NAMA] = document.getElementById('f_nama').value;
+      fields[COL.EMAIL] = document.getElementById('f_email').value;
+      fields[COL.GAME] = document.getElementById('f_game').value;
+      fields[COL.USIA] = document.getElementById('f_usia').value;
+      fields[COL.STATUS] = document.getElementById('f_status').value;
+      
+      sendApiRequest("updateRowData", { row: currentEditRow, fields: fields })
+        .then(data => { allData = data; render(); closeModal(); showToast('Perubahan disimpan ✔'); })
+        .catch(onError);
+    }
+
+    function escapeHtml(str){
+      return String(str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    let toastTimer;
+    function showToast(msg){
+      const t = document.getElementById('toast');
+      t.textContent = msg; t.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
+    }
+
+    loadData();
+    // Load ulang setiap 30 detik untuk memastikan data selalu sinkron dengan spreadsheet
+    setInterval(loadData, 60000);
+  </script>
+
+</body>
+</html>

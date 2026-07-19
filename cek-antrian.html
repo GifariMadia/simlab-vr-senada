@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title data-i18n="cek_antrian_title">Cek Antrian VR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Fredoka+One&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="css/style.css">
+
+  <script src="js/config.js"></script>
+  <script src="js/translations.js"></script>
+  <script src="js/app.js"></script>
+</head>
+<body>
+  <header>
+    <h1 data-i18n="cek_antrian">Cek Antrian VR</h1>
+  </header>
+
+  <div class="wrap">
+    <div class="search-box">
+      <input type="text" id="searchName" placeholder="Ketik nama lengkap kamu..." data-i18n="search_placeholder">
+      <button onclick="searchMe()"><span data-i18n="search_btn">Cari</span></button>
+    </div>
+
+    <div style="margin-bottom: 1.5rem; text-align: center;">
+      <a href="https://drive.google.com/drive/folders/1v1f9AmtAIUoubTp_25eaBohiBdYRg1CE?usp=sharing" target="_blank" class="btn btn-resume" style="text-decoration: none; display: inline-flex; align-items: center; justify-content: center; width: 100%; box-sizing: border-box; font-size: 1.1rem; padding: 12px;">
+        <span data-i18n="gdrive_video_btn">Tonton Video Game Simulasi</span>
+      </a>
+    </div>
+
+    <div class="my-status" id="myStatus"></div>
+
+    <div id="nowPlayingBox"></div>
+
+    <div>
+      <p class="section-title">Daftar Antrian Saat Ini</p>
+      <div id="queueList" class="queue-list">
+        <div class="loading"><div class="spinner"></div>Memuat data antrian...</div>
+      </div>
+    </div>
+
+    <p class="updated-note" id="updatedNote"></p>
+  </div>
+
+  <script>
+    // ===== GANTI URL INI =====
+    const API_URL = ENV.APP_SCRIPT_URL;
+
+    // Konfigurasi Kolom sesuai Code.gs
+    const COL = {
+      NAMA: "Nama Lengkap",
+      GAME: "Pilih Game VR yang Ingin Dicoba",
+      USIA: "Rentang Usia",
+      STATUS: "Status Antrian",
+      MULAI_AKTUAL: "Waktu Mulai Aktual",
+      SELESAI_PREDIKTIF: "Waktu Selesai Prediktif",
+      MULAI_PREDIKTIF: "Waktu Mulai Prediktif",
+    };
+
+    let queueData = [];
+
+    function fmtTime(iso){
+      if(!iso) return '-';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return '-';
+      return d.toLocaleTimeString('id-ID', {hour:'2-digit', minute:'2-digit'});
+    }
+    function statusClass(status){
+      return (status || 'Menunggu').replace(/\s+/g, '.');
+    }
+
+    function loadQueue(){
+      document.getElementById('queueList').innerHTML = '<div class="loading"><div class="spinner"></div>Memuat data antrian...</div>';
+      
+      fetch(API_URL + "?action=queue")
+        .then(response => response.json())
+        .then(result => {
+          if(result.success) {
+            onQueueLoaded(result.data);
+          } else {
+            onQueueError(new Error(result.error));
+          }
+        })
+        .catch(error => onQueueError(error));
+    }
+    
+    function onQueueLoaded(data){
+      // Filter hanya data yang statusnya aktif untuk halaman publik
+      const activeData = data.filter(r => {
+        const status = r[COL.STATUS] || "Menunggu";
+        return status === "Sedang Bermain" || status === "Menunggu" || status === "Ditunda";
+      });
+      
+      // Tambahkan nomor antrian agar berurutan sesuai filter
+      queueData = activeData.map((r, i) => {
+        r.nomor = i + 1;
+        return r;
+      });
+
+      render();
+      document.getElementById('updatedNote').textContent =
+        'Terakhir diperbarui: ' + new Date().toLocaleTimeString('id-ID');
+    }
+    
+    function onQueueError(err){
+      document.getElementById('queueList').innerHTML =
+        '<div class="empty-state">Gagal memuat data. Coba refresh halaman.</div>';
+      console.error(err);
+    }
+
+    function render(){
+      const bermain = queueData.find(r => r[COL.STATUS] === 'Sedang Bermain');
+      renderNowPlaying(bermain);
+      renderQueueList(queueData);
+    }
+
+    function renderNowPlaying(bermain){
+      const box = document.getElementById('nowPlayingBox');
+      if(bermain){
+        box.innerHTML = `
+          <div class="now-playing">
+            <span class="tag playing">Sedang Bermain</span>
+            <div class="np-name">${escapeHtml(bermain[COL.NAMA])}</div>
+            <div class="np-sub">${escapeHtml(bermain[COL.GAME])}</div>
+            <div class="np-time">Perkiraan selesai: ${fmtTime(bermain[COL.SELESAI_PREDIKTIF])}</div>
+          </div>`;
+      } else {
+        box.innerHTML = `
+          <div class="now-playing">
+            <span class="tag empty">Belum Ada Sesi Berjalan</span>
+            <div class="np-name">Menunggu sesi berikutnya dimulai</div>
+          </div>`;
+      }
+    }
+
+    function renderQueueList(list){
+      const el = document.getElementById('queueList');
+      if(!list.length){
+        el.innerHTML = '<div class="empty-state">Belum ada data antrian.</div>';
+        return;
+      }
+      el.innerHTML = list.map(r => `
+        <div class="queue-item" data-name="${escapeHtml((r[COL.NAMA]||'').toLowerCase())}">
+          <div class="q-num">${r.nomor}</div>
+          <div class="q-info">
+            <div class="name">${escapeHtml(r[COL.NAMA])}</div>
+            <div class="meta">${escapeHtml(r[COL.GAME])} · ${
+              r[COL.STATUS] === 'Ditunda' ? 'Sedang ditunda'
+              : 'Prediksi ' + fmtTime(r[COL.MULAI_PREDIKTIF]) + '–' + fmtTime(r[COL.SELESAI_PREDIKTIF])
+            }</div>
+          </div>
+          <div class="q-status ${statusClass(r[COL.STATUS])}">${r[COL.STATUS]}</div>
+        </div>
+      `).join('');
+    }
+
+    function searchMe(){
+      const q = document.getElementById('searchName').value.trim().toLowerCase();
+      const box = document.getElementById('myStatus');
+      if(!q){ box.classList.remove('show'); return; }
+
+      const found = queueData.find(r => (r[COL.NAMA]||'').toLowerCase().includes(q));
+      document.querySelectorAll('.queue-item.highlight').forEach(el => el.classList.remove('highlight'));
+
+      if(!found){
+        box.classList.add('show');
+        box.innerHTML = `<div class="label">Tidak ditemukan</div><div class="name">Nama tidak ada di antrian. Cek penulisan nama kamu.</div>`;
+        return;
+      }
+
+      const item = document.querySelector(`.queue-item[data-name="${(found[COL.NAMA]||'').toLowerCase()}"]`);
+      if(item){
+        item.classList.add('highlight');
+        item.scrollIntoView({behavior:'smooth', block:'center'});
+      }
+
+      const menungguSebelum = queueData.filter(r =>
+        r[COL.STATUS] === 'Menunggu' && r.nomor < found.nomor
+      ).length;
+
+      box.classList.add('show');
+      if(found[COL.STATUS] === 'Sedang Bermain'){
+        box.innerHTML = `
+          <div class="label">Giliran Kamu Sekarang!</div>
+          <div class="name">${escapeHtml(found[COL.NAMA])}</div>
+          <div class="row"><span>Game</span><b>${escapeHtml(found[COL.GAME])}</b></div>
+          <div class="row"><span>Mulai</span><b>${fmtTime(found[COL.MULAI_AKTUAL])}</b></div>
+          <div class="row"><span>Perkiraan Selesai</span><b>${fmtTime(found[COL.SELESAI_PREDIKTIF])}</b></div>`;
+      } else if(found[COL.STATUS] === 'Ditunda'){
+        box.innerHTML = `
+          <div class="label">Antrian Kamu Sedang Ditunda</div>
+          <div class="name">${escapeHtml(found[COL.NAMA])}</div>
+          <div class="row"><span>Info</span><b>Silakan tunggu instruksi panitia</b></div>`;
+      } else {
+        box.innerHTML = `
+          <div class="label">Posisi Antrian Kamu</div>
+          <div class="name">${escapeHtml(found[COL.NAMA])}</div>
+          <div class="row"><span>Menunggu di depan kamu</span><b>${menungguSebelum} orang</b></div>
+          <div class="row"><span>Game</span><b>${escapeHtml(found[COL.GAME])}</b></div>
+          <div class="row"><span>Perkiraan Mulai</span><b>${fmtTime(found[COL.MULAI_PREDIKTIF])}</b></div>
+          <div class="row"><span>Perkiraan Selesai</span><b>${fmtTime(found[COL.SELESAI_PREDIKTIF])}</b></div>`;
+      }
+    }
+
+    function escapeHtml(str){
+      return String(str).replace(/[&<>"']/g, c => ({
+        '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+      }[c]));
+    }
+
+    document.getElementById('searchName').addEventListener('keydown', e => {
+      if(e.key === 'Enter') searchMe();
+    });
+
+    loadQueue();
+    setInterval(loadQueue, 60000);
+  </script>
+
+</body>
+</html>
