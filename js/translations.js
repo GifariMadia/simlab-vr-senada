@@ -78,7 +78,7 @@ const translations = {
     save_btn: "Simpan",
     search_placeholder: "Ketik nama lengkap kamu...",
     search_btn: "Cari",
-    qr_scan_text: "Scan untuk cek antrian",
+    qr_scan_text: "Scan untuk Registrasi",
     show_qr: "Tampilkan QR",
     hide_qr: "Sembunyikan QR",
     gdrive_video_btn: "Tonton Video Game Simulasi",
