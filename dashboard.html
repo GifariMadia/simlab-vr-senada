@@ -313,11 +313,11 @@
         <div class="field"><label>Rentang Usia</label><input id="f_usia" value="${escapeHtml(row[COL.USIA]||'')}"></div>
         <div class="field"><label>Status Antrian</label>
           <select id="f_status">
-            <option value="status_menunggu" ${row[COL.STATUS]==='Menunggu'?'selected':''}>Menunggu</option>
-            <option value="status_bermain" ${row[COL.STATUS]==='Sedang Bermain'?'selected':''}>Sedang Bermain</option>
-            <option value="status_ditunda" ${row[COL.STATUS]==='Ditunda'?'selected':''}>Ditunda</option>
-            <option value="status_selesai" ${row[COL.STATUS]==='Selesai'?'selected':''}>Selesai</option>
-            <option value="status_batal" ${row[COL.STATUS]==='Dibatalkan'?'selected':''}>Dibatalkan</option>
+            <option value="Menunggu" ${row[COL.STATUS]==='Menunggu'?'selected':''}>Menunggu</option>
+            <option value="Bermain" ${row[COL.STATUS]==='Sedang Bermain'?'selected':''}>Sedang Bermain</option>
+            <option value="Ditunda" ${row[COL.STATUS]==='Ditunda'?'selected':''}>Ditunda</option>
+            <option value="Selesai" ${row[COL.STATUS]==='Selesai'?'selected':''}>Selesai</option>
+            <option value="Batal" ${row[COL.STATUS]==='Dibatalkan'?'selected':''}>Dibatalkan</option>
           </select>
         </div>`;
       document.getElementById('editModal').classList.add('open');

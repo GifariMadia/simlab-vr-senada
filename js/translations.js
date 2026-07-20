@@ -10,7 +10,7 @@ const translations = {
     cek_antrian_desc: "Lihat posisi antrianmu & siapa yang sedang bermain",
     dashboard_admin: "Dashboard Admin",
     dashboard_admin_desc: "Kelola sesi, urutan, dan status antrian peserta",
-    footer_text: "Senada VR Games &mdash; Powered by Simlab VR Studio",
+    footer_text: "Senada VR Games &mdash; Powered by Gifari Anugrah Putra Madia",
 
     // dashboard.html & cek-antrian.html
     dashboard_title: "Dashboard Admin Antrian VR",
@@ -76,6 +76,9 @@ const translations = {
     save_btn: "Simpan",
     search_placeholder: "Ketik nama lengkap kamu...",
     search_btn: "Cari",
+    qr_scan_text: "Scan untuk cek antrian",
+    show_qr: "Tampilkan QR",
+    hide_qr: "Sembunyikan QR",
     gdrive_video_btn: "Tonton Video Game Simulasi",
     coming_soon_title: "Segera Hadir!",
     cleaning_dev: "Package VR Simulator Bersih-bersih sedang dalam pengembangan.",
@@ -93,7 +96,7 @@ const translations = {
     cek_antrian_desc: "Check your queue position & who is currently playing",
     dashboard_admin: "Admin Dashboard",
     dashboard_admin_desc: "Manage sessions, order, and participant queue status",
-    footer_text: "Senada VR Games &mdash; Powered by Simlab VR Studio",
+    footer_text: "Senada VR Games &mdash; Powered by Gifari Anugrah Putra Madia",
 
     // dashboard.html & cek-antrian.html
     dashboard_title: "VR Queue Admin Dashboard",
@@ -159,6 +162,9 @@ const translations = {
     save_btn: "Save",
     search_placeholder: "Type your full name...",
     search_btn: "Search",
+    qr_scan_text: "Scan to check queue",
+    show_qr: "Show QR",
+    hide_qr: "Hide QR",
     gdrive_video_btn: "Watch Simulation Game Video",
     coming_soon_title: "Coming Soon!",
     cleaning_dev: "Cleaning Simulator VR Package is currently in development.",

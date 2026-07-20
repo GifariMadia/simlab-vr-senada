@@ -786,3 +786,114 @@ img[src=""] { display: none; }
         }
 
     
+
+/* Cek Antrian Desktop Split Layout */
+.cek-layout {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+.cek-sidebar { display: none; }
+.qr-show-btn { display: none; }
+
+@media (min-width: 1024px) {
+  .cek-layout {
+    flex-direction: row;
+    align-items: stretch;
+    height: 100vh;
+    overflow: hidden;
+  }
+  
+  .cek-main {
+    flex: 1;
+    height: 100vh;
+    overflow-y: auto;
+    position: relative;
+    padding-bottom: 3rem;
+  }
+  
+  .cek-sidebar {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    width: 400px;
+    background: #fff;
+    border-right: 4px solid var(--black);
+    padding: 2rem;
+    position: relative;
+    transition: transform 0.3s ease, width 0.3s ease;
+  }
+  
+  .cek-sidebar.hidden {
+    transform: translateX(-100%);
+    width: 0;
+    padding: 0;
+    border: none;
+    overflow: hidden;
+  }
+
+  .qr-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  .qr-img {
+    width: 100%;
+    max-width: 300px;
+    height: auto;
+    image-rendering: pixelated;
+    border-radius: 15px;
+    border: 4px solid var(--black);
+    box-shadow: 6px 6px 0 var(--black);
+  }
+
+  .qr-text {
+    font-family: 'Bangers', cursive;
+    font-size: 2rem;
+    color: var(--black);
+    margin-top: 1.5rem;
+    letter-spacing: 1px;
+    line-height: 1.2;
+  }
+
+  .qr-toggle-btn {
+    position: absolute;
+    bottom: 2rem;
+    padding: 10px 20px;
+    background: var(--red);
+    color: white;
+    font-family: 'Fredoka One', cursive;
+    border: 3px solid var(--black);
+    border-radius: 20px;
+    cursor: pointer;
+    box-shadow: 3px 3px 0 var(--black);
+    transition: transform 0.1s;
+  }
+  .qr-toggle-btn:active {
+    transform: translate(3px, 3px);
+    box-shadow: 0 0 0 var(--black);
+  }
+
+  .qr-show-btn {
+    display: block;
+    position: absolute;
+    top: 2rem;
+    left: 2rem;
+    padding: 10px 20px;
+    background: var(--yellow);
+    color: var(--black);
+    font-family: 'Fredoka One', cursive;
+    border: 3px solid var(--black);
+    border-radius: 20px;
+    cursor: pointer;
+    box-shadow: 3px 3px 0 var(--black);
+    z-index: 100;
+  }
+  .qr-show-btn:active {
+    transform: translate(3px, 3px);
+    box-shadow: 0 0 0 var(--black);
+  }
+}
