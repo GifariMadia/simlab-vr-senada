@@ -2,6 +2,8 @@ const translations = {
   id: {
     // index.html
     menu_utama_title: "Senada VR — Menu Utama",
+    qr_page_title: "Scan QR Antrian",
+    qr_page_desc: "Tampilkan QR Code untuk pengunjung scan antrian",
     senada_vr: "Senada VR",
     subtitle: "Pilih menu di bawah untuk lanjut ke halaman yang kamu butuhkan",
     list_game: "List Game",
@@ -88,6 +90,8 @@ const translations = {
   en: {
     // index.html
     menu_utama_title: "Senada VR — Main Menu",
+    qr_page_title: "Scan Queue QR",
+    qr_page_desc: "Display QR Code for visitors to scan the queue",
     senada_vr: "Senada VR",
     subtitle: "Select a menu below to navigate to the page you need",
     list_game: "Game List",

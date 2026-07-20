@@ -15,22 +15,9 @@
   <script src="js/app.js"></script>
 </head>
 <body>
-  <div class="cek-layout">
-    <!-- QR Sidebar -->
-    <div class="cek-sidebar" id="qrSidebar">
-      <div class="qr-content">
-        <img src="assets/qr-code.png" alt="Scan QR Code" class="qr-img">
-        <h2 class="qr-text" data-i18n="qr_scan_text">Scan untuk cek antrian</h2>
-      </div>
-      <button class="qr-toggle-btn" onclick="toggleQr()"><span data-i18n="hide_qr">Sembunyikan QR</span></button>
-    </div>
-
-    <!-- Main Content -->
-    <div class="cek-main">
-      <button class="qr-show-btn" id="qrShowBtn" onclick="toggleQr()"><span data-i18n="show_qr">Tampilkan QR</span></button>
-      <header>
-        <h1 data-i18n="cek_antrian">Cek Antrian VR</h1>
-      </header>
+  <header>
+    <h1 data-i18n="cek_antrian">Cek Antrian VR</h1>
+  </header>
 
   <div class="wrap">
     <div class="search-box">
@@ -56,9 +43,6 @@
     </div>
 
     <p class="updated-note" id="updatedNote"></p>
-  </div>
-
-    </div>
   </div>
 
   <script>
@@ -234,16 +218,6 @@
     loadQueue();
     setInterval(loadQueue, 60000);
 
-    function toggleQr() {
-      const sidebar = document.getElementById('qrSidebar');
-      const showBtn = document.getElementById('qrShowBtn');
-      if (sidebar.classList.contains('hidden')) {
-        sidebar.classList.remove('hidden');
-        showBtn.style.display = 'none';
-      } else {
-        sidebar.classList.add('hidden');
-        showBtn.style.display = 'block';
-      }
     }
 
   </script>
